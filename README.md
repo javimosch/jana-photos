@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/icon.svg" width="112" alt="jana-photos icon: a photo with a check mark"></p>
+
 # jana-photos (working name)
+
+[Website](https://javimosch.github.io/jana-photos/) · [Install guide](docs/INSTALL.md)
 
 A self-hosted Google Photos alternative: a web gallery, an Android app that backs a phone
 up to it, and the service between them, in one program.

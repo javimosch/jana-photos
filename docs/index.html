@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="jana-photos and Jana Backups: your photos on your own server">
+<meta property="og:description" content="A self-hosted web gallery with Android phone backup. Early software: keep your own backups.">
+<meta property="og:url" content="https://javimosch.github.io/jana-photos/">
+<meta property="og:image" content="https://javimosch.github.io/jana-photos/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<title>jana-photos and Jana Backups: your photos on your own server</title>
+<meta name="description" content="A self-hosted web gallery with an Android backup app, Jana Backups. Open source (MIT). Early software: not yet tried with a real phone on the single-machine setup.">
+<style>
+:root{--bg:#f5f4ee;--fg:#17201c;--mut:#54605a;--card:#fffefa;--line:#dedbcd;--acc:#1d6b4f;--acchi:#14503a;--onacc:#f5f4ee;--tint:#e5efe8;--warn:#7d4e05;--warnbg:#fbf1dc;--warnline:#c98a17;--term:#101512;--termfg:#dbe6df;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1512;--fg:#e8eee9;--mut:#9caca3;--card:#151e19;--line:#27342d;--acc:#5cc69a;--acchi:#86dab6;--onacc:#06251a;--tint:#152820;--warn:#f0c267;--warnbg:#2a210f;--warnline:#8a6a24;--term:#070a08}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16.5px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:0 20px}
+a{color:var(--acc);text-underline-offset:3px}
+a:hover{color:var(--acchi)}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+nav{border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap}
+nav a{text-decoration:none;font-size:.93rem;color:var(--mut)}
+nav .brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--fg);font-weight:700;font-size:1.05rem}
+header{display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;padding:60px 0 36px}
+header img{width:176px;height:176px;filter:drop-shadow(0 14px 22px rgb(0 0 0/.2))}
+h1{font-size:clamp(2.5rem,9vw,4rem);line-height:1.05;margin:0 0 18px;letter-spacing:-.035em}
+h2{font-size:1.5rem;line-height:1.3;letter-spacing:-.015em;margin:0 0 14px;text-wrap:balance}
+h3{font-size:1rem;margin:0 0 6px}
+section{padding:46px 0;border-top:1px solid var(--line)}
+.lead{font-size:1.25rem;line-height:1.5;color:var(--mut);margin:0 0 26px;max-width:36ch;text-wrap:balance}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin:0}
+.btn{display:inline-block;padding:10px 18px;border-radius:8px;border:1px solid var(--acc);text-decoration:none;font-weight:600;font-size:.95rem}
+.btn.main{background:var(--acc);color:var(--onacc)}
+.btn.main:hover{background:var(--acchi);color:var(--onacc)}
+code{font-family:var(--mono);font-size:.9em;background:var(--tint);padding:1px 5px;border-radius:4px}
+pre{background:var(--term);color:var(--termfg);padding:18px 20px;border-radius:10px;overflow-x:auto;font:13.5px/1.75 var(--mono);margin:20px 0}
+pre .c{color:#8a9c92}
+.warn{border:1px solid var(--warnline);background:var(--warnbg);padding:14px 18px;border-radius:10px;margin:0 0 44px}
+.warn strong.t{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;padding:0;margin:20px 0 0;list-style:none}
+.grid li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;color:var(--mut);font-size:.95rem}
+.grid h3{color:var(--fg)}
+ul.plain li{margin:0 0 8px}
+footer{border-top:1px solid var(--line);padding:28px 0 56px;color:var(--mut);font-size:.9rem}
+@media (max-width:640px){pre{white-space:pre-wrap;overflow-wrap:anywhere}header{grid-template-columns:1fr;padding-top:36px;gap:20px}header img{order:-1;width:104px;height:104px}nav .opt{display:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+<a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28">jana-photos</a>
+<a class="opt" href="#limits">Limits</a>
+<a class="opt" href="#does">What it does</a>
+<a href="#try">Install</a>
+<a href="https://github.com/javimosch/jana-photos">GitHub</a>
+</div></nav>
+<main class="wrap">
+<header>
+<div>
+<h1>jana-photos</h1>
+<p class="lead">Your photos on your own server: a web gallery, and <strong>Jana Backups</strong>, an Android app that uploads your phone's photos to it. Aiming to be a self-hosted alternative to Google Photos.</p>
+<p class="actions"><a class="btn main" href="https://github.com/javimosch/jana-photos/blob/main/docs/INSTALL.md">Install guide</a><a class="btn" href="https://github.com/javimosch/jana-photos">Source on GitHub</a></p>
+</div>
+<img src="icon.svg" alt="Jana Backups icon: a photo with a check mark" width="176" height="176">
+</header>
+
+<div class="warn"><strong class="t">Early software. Keep your own backups.</strong><br>
+It has been tried with generated files and an Android emulator, not yet with a real phone on the single-machine setup, nor with a large library. <strong>One machine is one copy:</strong> do not delete photos from a phone because they were uploaded. <strong>No app file (APK) is published:</strong> you build the Android app yourself.</div>
+
+<section id="does">
+<h2>What it does</h2>
+<ul class="grid">
+<li><h3>Shows your folder</h3>Point it at a photo folder. A preview comes first, and indexing only reads your photos.</li>
+<li><h3>One program</h3>The web gallery and the phone service run together on one Linux machine.</li>
+<li><h3>Pairs by setup code</h3>The web page makes a one-time code. The app then trusts only your server's certificate.</li>
+<li><h3>Uploads carefully</h3>Uploads can resume. Finished ones are added as new files and never overwrite one.</li>
+<li><h3>Says what it knows</h3>With one machine the app says “saved on server · one copy”, not “backed up”, and its cleanup does not suggest those files.</li>
+<li><h3>No outside scripts</h3>The web pages load nothing from other sites.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>Know this before you try it</h2>
+<ul class="plain">
+<li><strong>The server writes into your photo folder.</strong> It only adds files. Back the folder up before the first run.</li>
+<li><strong>Use it on a private network or VPN.</strong> The web gallery is plain HTTP unless you put your own HTTPS proxy in front. Do not put it on the open internet unless you know what you are doing.</li>
+<li><strong>The separate-services setup needs extra care.</strong> Its <code>start</code> command lets direct requests from the same machine in without sign-in, so a local proxy that adds no forwarding header would open the library. <a href="https://github.com/javimosch/jana-photos#split-setup">Read the warning</a>. The single-machine <code>serve</code> command asks for sign-in from the same machine too.</li>
+<li><strong>Not tried yet:</strong> restoring from a backup, updating an installation, and the sample startup service.</li>
+<li><strong>Photo dates:</strong> read from JPEG and video metadata. HEIC metadata is not read; other dates come from file names or <code>YYYY-MM</code> folders.</li>
+</ul>
+</section>
+
+<section id="try">
+<h2>Install on one machine</h2>
+<p>You need Linux, <code>ffmpeg</code>, Go 1.23 or newer, and a photo folder on a filesystem with hard links (not FAT or exFAT). Building the Android app also needs a JDK and Google's Android SDK. After building the program, the core steps are:</p>
+<pre><span class="c"># once: data folder, your sign-in (password on stdin), a marker in the photo folder</span>
+./jana-photos setup -data DATA -media PHOTOS -user NAME
+
+<span class="c"># preview, then add -apply</span>
+./jana-photos index -media PHOTOS -db DATA/gallery.db
+
+<span class="c"># web gallery and phone service</span>
+./jana-photos serve -data DATA</pre>
+<p>This is an outline. By default the web gallery listens only on that machine; the <a href="https://github.com/javimosch/jana-photos/blob/main/docs/INSTALL.md">install guide</a> has the full commands, the options for phones, and how to build and sign the app.</p>
+</section>
+
+<footer>MIT license. The bundled web libraries keep their own licenses. This page loads no scripts or external resources. Part of <a href="https://intrane.fr">intrane</a>.</footer>
+</main>
+</body>
+</html>
