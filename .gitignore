@@ -1,0 +1,12 @@
+build/
+*.keystore
+*.pass
+*.pem
+*.db
+*.db-*
+*.age
+.env
+__pycache__/
+.memgraph/
+.beads/
+/jana-photos

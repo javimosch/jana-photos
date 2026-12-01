@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Account · Media Gallery</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--panel:#12161b;--line:#262d36;--ink:#eef1f4;--mute:#8b96a3;--acc:#7aa2ff;--bad:#ff9d9d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:680px;margin:0 auto}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+a,button,.button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;padding:8px 16px;text-decoration:none;cursor:pointer;display:inline-block}
+a[aria-current=page],.main{background:var(--acc);border-color:var(--acc);color:#08101f;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+h1{font-size:22px;margin-bottom:4px}.card+h1{margin-top:20px}h2{font-size:16px;margin:18px 0 6px}
+p{color:var(--mute);margin:4px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+input{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.qr{width:240px;max-width:100%;image-rendering:pixelated;background:#fff;border-radius:8px}
+code{font-size:18px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:8px 4px;border-top:1px solid var(--line)}td:last-child{text-align:right}
+.msg{color:var(--bad);min-height:20px}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="main"><p>Loading…</p></main>
+<script>
+'use strict';
+const main = document.getElementById('main');
+// every piece of text goes in as text, never as HTML
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids) if (c) e.append(c);
+  return e;
+}
+const p = t => el('p', { text: t });
+const h2 = t => el('h2', { text: t });
+async function api(url, body) {
+  const res = await fetch(url, body === undefined ? { cache: 'no-store' }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 401) { location.replace('/login'); throw new Error('sign in required'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'request failed (' + res.status + ')'); e.status = res.status; throw e; }
+  return data;
+}
+
+function nav(me) {
+  const links = [['/', 'Gallery']];
+  if (me.portal) links.push(['/setup', 'Set up a phone']);
+  if (me.admin) links.push(['/accounts', 'Accounts']);
+  links.push(['/account', 'Password']);
+  document.getElementById('nav').replaceChildren(...(me.mustChange ? [] : links.map(([href, text]) =>
+    el('a', { href, text, 'aria-current': href === location.pathname ? 'page' : false }))));
+}
+
+function passwordPage(me) {
+  const field = (id, label, auto) => [el('label', { for: id, text: label }), el('input', { id, type: 'password', autocomplete: auto })];
+  const msg = el('p', { class: 'msg', role: 'alert' });
+  const form = el('form', { class: 'card', onsubmit: async ev => {
+    ev.preventDefault();
+    const [cur, next, again] = ['cur', 'new', 'again'].map(i => document.getElementById(i).value);
+    if (next !== again) { msg.textContent = 'The new passwords differ.'; return; }
+    try {
+      await api('/auth/password', { current: cur, new: next });
+      if (me.mustChange) { location.replace(me.portal ? '/setup' : '/'); return; }
+      form.reset(); msg.textContent = 'Password changed. Other sessions of yours have ended.';
+    } catch (e) { msg.textContent = e.message; }
+  } }, ...field('cur', me.mustChange ? 'First password' : 'Current password', 'current-password'),
+    ...field('new', 'New password (10 characters or more)', 'new-password'), ...field('again', 'New password again', 'new-password'),
+    msg, el('div', { class: 'row' }, el('button', { class: 'main', text: 'Change password' })));
+  main.replaceChildren(el('h1', { text: me.mustChange ? 'Choose your own password' : 'Change password' }),
+    p(me.mustChange ? 'The first password was shown to the person who made your account. Replace it to continue.' : 'Signed in as ' + me.name + '.'), form);
+}
+
+async function setupPage(me) {
+  const info = await api('/api/setup/info');
+  const codeBox = el('div', { class: 'card' }), phones = el('div');
+  let timer = null;
+  async function showPhones() {
+    try {
+      const list = await api('/api/setup/phones');
+      phones.replaceChildren(list.length ? el('table', {}, ...list.map(d => el('tr', {}, el('td', { text: d.name }),
+        el('td', { text: d.connected ? 'connected now' : 'not connected now' })))) : p('No phone connected yet.'));
+    } catch (e) { phones.replaceChildren(p('The list is not available: ' + e.message)); }
+  }
+  async function newCode() {
+    clearInterval(timer);
+    codeBox.replaceChildren(p('Making a code…'));
+    let code;
+    try { code = await api('/api/setup/code', {}); }
+    catch (e) { codeBox.replaceChildren(el('p', { class: 'msg', text: e.message }), again('Try again')); return; }
+    const ends = Date.now() + (code.expiresAt - code.now) * 1000; // by this browser's clock
+    const left = el('b');
+    codeBox.replaceChildren(el('img', { class: 'qr', src: code.qr, alt: 'Setup code' }),
+      el('h2', { text: "Scan with the phone's camera" }), el('p', {}, 'Works once. Expires in ', left, '.'),
+      p('It connects one phone to ' + me.name + '. Do not share a picture of it.'),
+      p('The app shows a certificate ending in ' + code.pinEnd + '. Connect only if it matches.'),
+      el('div', { class: 'row' }, el('a', { class: 'main', href: code.link, text: 'Open in Jana Backups' }), again('New code')),
+      p('Use that button if you are reading this page on the phone itself.'));
+    let ticks = 0;
+    const tick = async () => {
+      const s = Math.max(0, Math.round((ends - Date.now()) / 1000));
+      left.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (s > 0 && ++ticks % 3) return;
+      let state;
+      try { state = await api('/api/setup/code/' + code.id); }
+      catch (e) { if (e.status !== 404) return; state = { state: 'gone' }; }
+      if (state.state === 'live') return;
+      clearInterval(timer);
+      const said = state.state === 'used' ? 'Phone connected: ' + state.device + '. This code cannot be used again.'
+        : state.state === 'expired' ? 'This code has expired. Nothing was connected.'
+        : 'This code is no longer valid: a newer one was made, or the backup server restarted.';
+      codeBox.replaceChildren(p(said), again('New code'));
+      showPhones();
+    };
+    timer = setInterval(tick, 1000);
+    tick();
+  }
+  function again(text) { return el('button', { type: 'button', text, onclick: newCode }); }
+  codeBox.replaceChildren(info.phoneSetup ? p('Make the code when the app is installed and the phone is in your hand.') : p('Phone setup is not switched on here.'),
+    info.phoneSetup ? el('div', { class: 'row' }, el('button', { class: 'main', type: 'button', text: 'Show setup code', onclick: newCode })) : null);
+  main.replaceChildren(el('h1', { text: 'Back up your phone' }), p('Your photos are copied to your gallery server. Setting up deletes nothing.'),
+    h2('Step 1 · Install the app'),
+    info.apk ? el('div', { class: 'row' }, el('a', { class: 'main', href: info.apk.url, text: 'Download the app' }),
+      el('span', { text: 'Android · ' + (info.apk.bytes / 1048576).toFixed(1) + ' MB' })) : p('The app is not available for download here.'),
+    info.apk ? p('Android asks once for permission to install apps from your browser.') : null,
+    h2('Step 2 · Connect it'), codeBox, h2('Your backup phones'), phones);
+  if (info.phoneSetup) showPhones(); else phones.replaceChildren(p('Not available.'));
+}
+
+async function accountsPage() {
+  const created = el('div'), msg = el('p', { class: 'msg', role: 'alert' });
+  const data = await api('/api/accounts');
+  const label = id => (data.accounts.find(a => a.id === id) || { name: 'not assigned' }).name;
+  const cards = data.accounts.map(a => {
+    const mine = data.models.filter(m => m.owner === a.id).map(m => m.label);
+    return el('div', { class: 'card' }, el('b', { text: a.name }), el('span', { text: '  ' + a.id + (a.admin ? ' · administrator' : '') + (a.mustChange ? ' · has not changed the first password' : '') }),
+      p('Backup phones: ' + (a.phones === null ? 'unknown (the backup server did not answer)' : a.phones.length ? a.phones.map(d => d.name).join(', ') : 'none yet')),
+      el('details', {}, el('summary', { text: 'Camera and phone models: ' + mine.length }), p(mine.join(', ') || 'none')));
+  });
+  const form = el('form', { class: 'card', onsubmit: async ev => {
+    ev.preventDefault();
+    const name = document.getElementById('name').value.trim(), id = document.getElementById('id').value.trim();
+    try {
+      const made = await api('/api/accounts', { id, name });
+      await accountsPage();
+      main.prepend(el('div', { class: 'card' }, el('b', { text: name + ' can now sign in as “' + made.id + '”' }),
+        p('First password, shown only now:'), el('code', { text: made.password }), p('They must choose their own at the first sign-in.')));
+    } catch (e) { msg.textContent = e.message; }
+  } }, el('b', { text: 'Add an account' }), el('label', { for: 'name', text: 'Name' }), el('input', { id: 'name', maxlength: 30, autocomplete: 'off' }),
+    el('label', { for: 'id', text: 'ID: lowercase letters and digits, no dash (their phone will be ID-phone)' }),
+    el('input', { id: 'id', maxlength: 16, autocomplete: 'off', autocapitalize: 'none' }), msg,
+    el('div', { class: 'row' }, el('button', { class: 'main', text: 'Create account' })));
+  const rows = data.models.map(m => {
+    let who;
+    if (m.fixed) who = el('span', { text: 'always ' + label(m.owner) });
+    else who = el('select', { 'aria-label': 'Account for ' + m.label, onchange: async ev => {
+      try { await api('/api/accounts/models', { model: m.model, owner: ev.target.value }); await accountsPage(); }
+      catch (e) { alert(e.message); await accountsPage(); }
+    } }, ...[['', 'not assigned'], ...data.accounts.map(a => [a.id, a.name])].map(([v, text]) =>
+      el('option', { value: v, text, selected: v === m.owner })));
+    return el('tr', {}, el('td', {}, el('span', { text: m.label }), p(m.type)), el('td', {}, who));
+  });
+  main.replaceChildren(el('h1', { text: 'Accounts' }), p('Everyone sees the whole library. Accounts say who may connect phones and whose each device is.'),
+    ...cards, created, form, h2('Whose camera or phone is it?'),
+    p('Read from the photos. Changing it moves no photo and gives no upload right.'),
+    rows.length ? el('table', {}, ...rows) : p('No device list in this library.'));
+}
+
+(async () => {
+  try {
+    const me = await api('/auth/me');
+    if (me.mustChange && location.pathname !== '/account') { location.replace('/account'); return; }
+    nav(me);
+    if (location.pathname === '/setup') await setupPage(me);
+    else if (location.pathname === '/accounts') await accountsPage();
+    else passwordPage(me);
+  } catch (e) { main.replaceChildren(el('p', { class: 'msg', text: e.message })); }
+})();
+</script>
+</body>
+</html>

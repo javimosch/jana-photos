@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0a0a0a">
+    <title>Media Gallery</title>
+    <!-- served by the gallery itself, never from another site: see vendor/README.md -->
+    <script src="/vendor/tailwind-3.4.17.js"></script>
+    <script src="/vendor/vue-3.5.44.global.prod.js"></script>
+    <script src="/vendor/lucide-1.66.0.min.js"></script>
+    <link rel="stylesheet" href="/css/app.css?v=23">
+</head>
+<body class="bg-neutral-950 text-neutral-100">
+    <div id="app">
+        <div style="display:flex;align-items:center;justify-content:center;height:100vh;">
+            <div style="width:32px;height:32px;border:3px solid #333;border-top-color:#3b82f6;border-radius:50%;animation:spin 0.7s linear infinite;"></div>
+        </div>
+    </div>
+    <script src="/js/app.js?v=24"></script>
+    <script src="/js/components/ThumbGrid.js?v=23"></script>
+    <script src="/js/components/Lightbox.js?v=23"></script>
+    <script src="/js/components/Sidebar.js?v=23"></script>
+    <script src="/js/views/Gallery.js?v=25"></script>
+    <script src="/js/views/Faces.js?v=23"></script>
+    <script src="/js/views/Dupes.js?v=23"></script>
+    <script src="/js/views/Stats.js?v=24"></script>
+    <script src="/js/views/Search.js?v=23"></script>
+    <script src="/js/components/AppLayout.js?v=23"></script>
+    <script>
+        const { createApp } = Vue;
+        const app = createApp(AppLayout);
+        app.component('thumb-grid', ThumbGrid);
+        app.component('lightbox', Lightbox);
+        app.component('sidebar', Sidebar);
+        app.component('gallery-view', GalleryView);
+        app.component('faces-view', FacesView);
+        app.component('dupes-view', DupesView);
+        app.component('stats-view', StatsView);
+        app.component('search-view', SearchView);
+        app.mount('#app');
+        lucide.createIcons();
+    </script>
+</body>
+</html>
