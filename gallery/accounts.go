@@ -119,7 +119,7 @@ func (a *Auth) change(update func(*authFile) error) error {
 	if err != nil {
 		return err
 	}
-	a.users, a.accounts, a.modelOwners = f.Users, f.Accounts, f.ModelOwners
+	a.users, a.accounts, a.modelOwners, a.revoked = f.Users, f.Accounts, f.ModelOwners, f.Revoked
 	return nil
 }
 

@@ -176,6 +176,7 @@ const GalleryView = {
             try {
                 const res = await fetch('/auth/logout', { method: 'POST' });
                 if (res.ok || res.status === 401) location.replace('/login');
+                else alert('Could not sign out. You are still signed in.');
             } catch (e) { console.error(e); }
         }
 

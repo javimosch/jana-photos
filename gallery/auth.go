@@ -7,6 +7,8 @@ package gallery
 //
 //	{"secret": "<base64>", "users": {"name": "<bcrypt hash>"}}
 //
+// Signing out records that session there until it would have expired.
+//
 // Create or change a user with: jana-photos passwd FILE USER  (password on stdin)
 
 import (
@@ -49,6 +51,7 @@ type authFile struct {
 	Users       map[string]string   `json:"users"`
 	Accounts    map[string]*Account `json:"accounts,omitempty"`
 	ModelOwners map[string]string   `json:"modelOwners,omitempty"` // phone model -> account
+	Revoked     map[string]int64    `json:"revoked,omitempty"`     // signed-out session -> its expiry
 }
 
 func readAuthFile(path string) (*authFile, error) {
@@ -159,6 +162,7 @@ type Auth struct {
 	mu           sync.RWMutex // users, accounts and modelOwners change while serving
 	accounts     map[string]*Account
 	modelOwners  map[string]string
+	revoked      map[string]int64
 	portal       *Portal // nil: no account or phone-setup pages
 	key          []byte
 	users        map[string]string
@@ -206,7 +210,7 @@ func NewAuth(path, trustedProxies, registerFrom string) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Auth{path: path, users: f.Users, accounts: f.Accounts, modelOwners: f.ModelOwners}
+	a := &Auth{path: path, users: f.Users, accounts: f.Accounts, modelOwners: f.ModelOwners, revoked: f.Revoked}
 	if a.key, err = base64.StdEncoding.DecodeString(f.Secret); err != nil || len(a.key) < 32 {
 		return nil, errors.New("auth file: missing or short secret")
 	}
@@ -256,16 +260,57 @@ func (a *Auth) clientIP(r *http.Request) string {
 }
 
 // sign covers the user's password hash, so changing a password ends sessions.
-func (a *Auth) sign(user string, expires int64) string {
+func (a *Auth) sign(user string, expires int64, nonce string) string {
 	m := hmac.New(sha256.New, a.key)
 	hash, _ := a.user(user) // so changing a password ends that user's sessions
 	fmt.Fprintf(m, "%s|%d|%s", user, expires, hash)
+	if nonce != "" {
+		fmt.Fprintf(m, "|%s", nonce)
+	}
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
+// token is "user.expires.nonce.signature". The nonce makes every sign-in its own
+// session, so that one can be signed out without the others.
 func (a *Auth) token(user string, expires time.Time) string {
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // no randomness: never hand out a guessable session
+	}
+	nonce := base64.RawURLEncoding.EncodeToString(b)
 	return base64.RawURLEncoding.EncodeToString([]byte(user)) + "." +
-		strconv.FormatInt(expires.Unix(), 10) + "." + a.sign(user, expires.Unix())
+		strconv.FormatInt(expires.Unix(), 10) + "." + nonce + "." + a.sign(user, expires.Unix(), nonce)
+}
+
+// session checks one cookie value. Values without a nonce, issued by earlier
+// versions, stay valid until they expire or are signed out.
+func (a *Auth) session(value string) (user, signature string, expires int64, ok bool) {
+	p := strings.Split(value, ".")
+	if len(p) != 3 && (len(p) != 4 || p[2] == "") {
+		return
+	}
+	nonce := ""
+	if len(p) == 4 {
+		nonce = p[2]
+	}
+	name, err1 := base64.RawURLEncoding.DecodeString(p[0])
+	expires, err2 := strconv.ParseInt(p[1], 10, 64)
+	if err1 != nil || err2 != nil || time.Now().Unix() >= expires {
+		return
+	}
+	if hash, _ := a.user(string(name)); hash == "" {
+		return
+	}
+	signature = p[len(p)-1]
+	if !hmac.Equal([]byte(signature), []byte(a.sign(string(name), expires, nonce))) {
+		return
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if _, out := a.revoked[signature]; out {
+		return
+	}
+	return string(name), signature, expires, true
 }
 
 func (a *Auth) sessionUser(r *http.Request) string {
@@ -273,23 +318,48 @@ func (a *Auth) sessionUser(r *http.Request) string {
 		if c.Name != sessionCookie {
 			continue
 		}
-		p := strings.Split(c.Value, ".")
-		if len(p) != 3 {
-			continue
-		}
-		name, err1 := base64.RawURLEncoding.DecodeString(p[0])
-		expires, err2 := strconv.ParseInt(p[1], 10, 64)
-		if err1 != nil || err2 != nil || time.Now().Unix() >= expires {
-			continue
-		}
-		if hash, _ := a.user(string(name)); hash == "" {
-			continue
-		}
-		if hmac.Equal([]byte(p[2]), []byte(a.sign(string(name), expires))) {
-			return string(name)
+		if user, _, _, ok := a.session(c.Value); ok {
+			return user
 		}
 	}
 	return ""
+}
+
+// logout ends the sessions this request carries, on the server too: a copy of the
+// cookie stops working. The same user's other sessions stay.
+func (a *Auth) logout(w http.ResponseWriter, r *http.Request, user string) {
+	ended := map[string]int64{}
+	for _, c := range r.Cookies() {
+		if c.Name != sessionCookie {
+			continue
+		}
+		if _, signature, expires, ok := a.session(c.Value); ok {
+			ended[signature] = expires
+		}
+	}
+	err := a.change(func(f *authFile) error {
+		now := time.Now().Unix()
+		for s, expires := range f.Revoked {
+			if expires <= now {
+				delete(f.Revoked, s)
+			}
+		}
+		if f.Revoked == nil {
+			f.Revoked = map[string]int64{}
+		}
+		for s, expires := range ended {
+			f.Revoked[s] = expires
+		}
+		return nil
+	})
+	if err != nil {
+		// keep the cookie, so that signing out can be tried again
+		logf("auth: sign-out of %q: %v", user, err)
+		authError(w, http.StatusInternalServerError, "could not sign out")
+		return
+	}
+	setCookie(w, r, "", -1)
+	authJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
@@ -432,8 +502,7 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 				authError(w, http.StatusForbidden, "request refused")
 				return
 			}
-			setCookie(w, r, "", -1)
-			authJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			a.logout(w, r, user)
 		default:
 			next.ServeHTTP(&privateCache{ResponseWriter: w}, r)
 		}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -114,11 +115,47 @@ func TestAuthSession(t *testing.T) {
 	if out.Code != 200 || out.Result().Cookies()[0].MaxAge >= 0 {
 		t.Error("logout", out.Code)
 	}
+	// a copy of the signed-out cookie is refused, also after a restart
+	if w := req(h, "GET", "/api/browse", "8.8.8.8", "", cookie); w.Code != 401 {
+		t.Error("signed-out cookie still works", w.Code)
+	}
+	restarted, err := NewAuth(path, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := httptest.NewRequest("GET", "/", nil)
+	old.Header.Set("Cookie", sessionCookie+"="+c.Value)
+	if restarted.sessionUser(old) != "" {
+		t.Error("sign-out forgotten after a restart")
+	}
+	// signing out one session leaves the user's others, including a cookie from an
+	// earlier version, which can be signed out in turn
+	expires := time.Now().Add(time.Hour)
+	legacy := "YWxpY2U." + strconv.FormatInt(expires.Unix(), 10) + "." + a.sign("alice", expires.Unix(), "")
+	first := map[string]string{"Cookie": sessionCookie + "=" + a.token("alice", expires)}
+	second := map[string]string{"Cookie": sessionCookie + "=" + a.token("alice", expires)}
+	earlier := map[string]string{"Cookie": sessionCookie + "=" + legacy}
+	for i, out := range []map[string]string{first, earlier} {
+		if w := req(h, "GET", "/api/browse", "8.8.8.8", "", out); w.Code != 200 {
+			t.Fatal("before sign-out", i, w.Code)
+		}
+		req(h, "POST", "/auth/logout", "8.8.8.8", "", out)
+		if w := req(h, "GET", "/api/browse", "8.8.8.8", "", out); w.Code != 401 {
+			t.Error("after sign-out", i, w.Code)
+		}
+		if w := req(h, "GET", "/api/browse", "8.8.8.8", "", second); w.Code != 200 {
+			t.Error("another session was ended", i, w.Code)
+		}
+	}
+	// signing in again gives a working session
+	w = signIn(h, "8.8.8.8", "alice", "correct horse")
+	c = w.Result().Cookies()[0]
 	// tampered, expired and wrong-user tokens
 	parts := strings.Split(c.Value, ".")
 	for name, v := range map[string]string{
 		"tampered": c.Value[:len(c.Value)-2] + "AA",
-		"swapped":  "Ym9i." + parts[1] + "." + parts[2],
+		"swapped":  "Ym9i." + parts[1] + "." + parts[2] + "." + parts[3],
+		"no nonce": parts[0] + "." + parts[1] + "." + parts[3],
 		"expired":  a.token("alice", time.Now().Add(-time.Second)),
 	} {
 		if w := req(h, "GET", "/api/browse", "8.8.8.8", "", map[string]string{"Cookie": sessionCookie + "=" + v}); w.Code != 401 {
