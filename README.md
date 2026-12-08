@@ -16,6 +16,14 @@ do not put it on the open internet without knowing what you are doing.
 **No app file (APK) is published.** For now you build the Android app yourself and sign it
 with your own key ([step 5](docs/INSTALL.md)). The web gallery works without it.
 
+<p align="center">
+<img src="docs/screens/gallery.png" width="200" alt="Android app: the phone's photos by month, each with its backup badge">
+<img src="docs/screens/detail.png" width="200" alt="Android app: one photo and where it is saved">
+<img src="docs/screens/settings.png" width="200" alt="Android app: backup status and what to back up">
+<img src="docs/screens/connect.png" width="200" alt="Android app: connecting the phone to a gallery server">
+</p>
+<p align="center"><sub>The Android app on an emulator, with generated images.</sub></p>
+
 | Folder | What |
 |---|---|
 | `gallery/` | web gallery (Go + embedded UI), MIT, from media-gallery-go; Python helpers in `scripts/` |
