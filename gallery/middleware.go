@@ -30,7 +30,7 @@ func AuthMiddleware(user, pass string) Middleware {
 			u, p, ok := r.BasicAuth()
 			if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(user)) != 1 ||
 				subtle.ConstantTimeCompare([]byte(p), []byte(pass)) != 1 {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Media Gallery"`)
+				w.Header().Set("WWW-Authenticate", `Basic realm="jana-photos"`)
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}

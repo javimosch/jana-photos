@@ -181,7 +181,7 @@ func startServer(cfg ServerConfig) {
 		IdleTimeout:  120 * time.Second,
 	}
 
-	log.Printf("Media Gallery starting on :%d", cfg.Port)
+	log.Printf("jana-photos starting on :%d", cfg.Port)
 	log.Printf("Media root: %s", cfg.MediaRoot)
 	log.Printf("Database: %s", cfg.DBPath)
 	log.Printf("Thumbnails: %s", cfg.ThumbDir)

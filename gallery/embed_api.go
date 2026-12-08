@@ -5,11 +5,17 @@ package gallery
 import (
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 )
 
 // Serve runs the gallery until it fails; it ends the process on error.
-func Serve(cfg ServerConfig) { startServer(cfg) }
+func Serve(cfg ServerConfig) {
+	if err := configureHDThumbs(cfg.HDSince, cfg.HDFolders); err != nil {
+		log.Fatal(err)
+	}
+	startServer(cfg)
+}
 
 // SetPassword adds or updates a sign-in, creating the file if needed.
 func SetPassword(authFile, user, password string) error { return setPassword(authFile, user, password) }

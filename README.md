@@ -24,6 +24,13 @@ with your own key ([step 5](docs/INSTALL.md)). The web gallery works without it.
 </p>
 <p align="center"><sub>The Android app on an emulator, with generated images.</sub></p>
 
+<p align="center">
+<img src="docs/screens/web-gallery.jpg" width="420" alt="Web gallery: photos by month with folder, month and device filters">
+<img src="docs/screens/web-photo.jpg" width="420" alt="Web gallery: one photo opened full size">
+<img src="docs/screens/web-setup.png" width="420" alt="Web page to set up a phone: download the app, then scan a one-time code">
+</p>
+<p align="center"><sub>The web gallery, with generated images.</sub></p>
+
 | Folder | What |
 |---|---|
 | `gallery/` | web gallery (Go + embedded UI), MIT, from media-gallery-go; Python helpers in `scripts/` |

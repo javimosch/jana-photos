@@ -232,7 +232,8 @@ func runServe(args []string, out io.Writer) error {
 		"-inbox", "inbox", "-inbox-marker", filepath.Join("inbox", inboxMarker),
 		"-min-free-gb", strconv.Itoa(*minFree), "-import", "import", "-gallery-socket", "app.sock"}
 	cfg := gallery.ServerConfig{Addr: *web, MediaRoot: s.Media, DBPath: dbName, ThumbDir: "thumbs", EditsDB: "edits.db",
-		AuthFile: "auth.json", LocalSignIn: true, Admin: s.User, AppSocket: "app.sock", APK: *apk, HideSmall: *hideSmall, MaxConcurrent: 3}
+		AuthFile: "auth.json", LocalSignIn: true, Admin: s.User, AppSocket: "app.sock", APK: *apk, HideSmall: *hideSmall, MaxConcurrent: 3,
+		HDSince: "all"} // sharp thumbnails: the small legacy ones look blocky
 	if *phoneURL != "" {
 		phoneArgs = append(phoneArgs, "-enrol-socket", "enrol.sock", "-enrol-url", *phoneURL)
 		cfg.HubEnrolSocket = "enrol.sock"

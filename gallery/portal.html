@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Account · Media Gallery</title>
+<title>Account · jana-photos</title>
 <style>
 :root{color-scheme:dark;--bg:#0a0a0a;--panel:#12161b;--line:#262d36;--ink:#eef1f4;--mute:#8b96a3;--acc:#7aa2ff;--bad:#ff9d9d}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -43,6 +43,8 @@ function el(tag, props, ...kids) {
   for (const c of kids) if (c) e.append(c);
   return e;
 }
+// replaceChildren writes "null" for a missing child; drop them like el does
+const fill = (node, ...kids) => node.replaceChildren(...kids.filter(Boolean));
 const p = t => el('p', { text: t });
 const h2 = t => el('h2', { text: t });
 async function api(url, body) {
@@ -127,9 +129,9 @@ async function setupPage(me) {
     tick();
   }
   function again(text) { return el('button', { type: 'button', text, onclick: newCode }); }
-  codeBox.replaceChildren(info.phoneSetup ? p('Make the code when the app is installed and the phone is in your hand.') : p('Phone setup is not switched on here.'),
+  fill(codeBox, info.phoneSetup ? p('Make the code when the app is installed and the phone is in your hand.') : p('Phone setup is not switched on here.'),
     info.phoneSetup ? el('div', { class: 'row' }, el('button', { class: 'main', type: 'button', text: 'Show setup code', onclick: newCode })) : null);
-  main.replaceChildren(el('h1', { text: 'Back up your phone' }), p('Your photos are copied to your gallery server. Setting up deletes nothing.'),
+  fill(main, el('h1', { text: 'Back up your phone' }), p('Your photos are copied to your gallery server. Setting up deletes nothing.'),
     h2('Step 1 · Install the app'),
     info.apk ? el('div', { class: 'row' }, el('a', { class: 'main', href: info.apk.url, text: 'Download the app' }),
       el('span', { text: 'Android · ' + (info.apk.bytes / 1048576).toFixed(1) + ' MB' })) : p('The app is not available for download here.'),

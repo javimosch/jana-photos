@@ -8,7 +8,7 @@ const Sidebar = {
         <div class="p-5 border-b border-neutral-800">
             <h1 class="text-lg font-bold text-white flex items-center gap-2">
                 <i data-lucide="images" class="w-5 h-5 text-blue-400"></i>
-                Media Gallery
+                jana-photos
             </h1>
             <p class="text-xs text-neutral-600 mt-1" v-if="stats">{{ stats.total_files?.toLocaleString() }} files · {{ formatSize(stats.total_size) }}</p>
             <p class="text-xs text-neutral-600 mt-1" v-else>Loading...</p>
