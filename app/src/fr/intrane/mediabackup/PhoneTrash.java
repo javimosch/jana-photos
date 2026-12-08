@@ -45,7 +45,8 @@ final class PhoneTrash {
     static Plan plan(Activity a, List<Cleanup.Photo> photos) {
         Plan plan = new Plan();
         ContentResolver cr = a.getContentResolver();
-        Uri files = MediaStore.Files.getContentUri("external");
+        // every volume (SD cards too); the Trash only takes image, video and audio addresses
+        Uri files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
         for (Cleanup.Photo p : photos) {
             switch (Purge.checkSame(new File(p.path), p.sha, p.size)) {
                 case GONE: plan.missing++; continue;
@@ -53,9 +54,12 @@ final class PhoneTrash {
                 case FAILED: plan.unreadable++; continue;
                 default: break;
             }
-            try (Cursor c = cr.query(files, new String[]{MediaStore.MediaColumns._ID},
+            try (Cursor c = cr.query(files, new String[]{MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE,
+                            MediaStore.MediaColumns.VOLUME_NAME},
                     MediaStore.MediaColumns.DATA + "=?", new String[]{p.path}, null)) {
-                Uri uri = c != null && c.moveToFirst() ? Uri.withAppendedPath(files, Long.toString(c.getLong(0))) : scan(a, p.path);
+                Uri uri = c != null && c.moveToFirst() ? mediaUri(c.getInt(1), c.getString(2), c.getLong(0)) : null;
+                if (uri == null) uri = mediaOnly(scan(a, p.path));
+                android.util.Log.i("PhoneTrash", (c != null && c.getCount() > 0 ? "indexed " : "scanned ") + uri);
                 if (uri != null) {
                     plan.uris.add(uri);
                     plan.bytes += p.size;
@@ -63,6 +67,26 @@ final class PhoneTrash {
             }
         }
         return plan;
+    }
+
+    /** The per-type address the Trash accepts, on the file's own volume; null for other files. */
+    static Uri mediaUri(int type, String volume, long id) {
+        if (volume == null || volume.isEmpty()) volume = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+        Uri base;
+        switch (type) {
+            case MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE: base = MediaStore.Images.Media.getContentUri(volume); break;
+            case MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO: base = MediaStore.Video.Media.getContentUri(volume); break;
+            case MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO: base = MediaStore.Audio.Media.getContentUri(volume); break;
+            default: return null;
+        }
+        return android.content.ContentUris.withAppendedId(base, id);
+    }
+
+    /** Keeps a scanner answer only if it is an image, video or audio address. */
+    private static Uri mediaOnly(Uri u) {
+        if (u == null) return null;
+        String path = u.getPath();
+        return path != null && path.matches(".*/(images|video|audio)/media/\\d+$") ? u : null;
     }
 
     /** Asks Android's media scanner for the file's entry; null if it has none. */
