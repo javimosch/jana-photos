@@ -428,6 +428,11 @@ public class CoreTest {
         eq(Purge.Result.CHANGED, Purge.eraseIfSame(link, shaOf("junk"), 4));
         eq(true, f.exists() && link.exists());
         eq(Purge.Result.CHANGED, Purge.eraseIfSame(dir, shaOf("junk"), dir.length()));
+        // the cleanup's check (before Android's Trash) says yes or no and never deletes
+        eq(Purge.Result.CHANGED, Purge.checkSame(f, shaOf("JUNK"), 4));
+        eq(Purge.Result.CHANGED, Purge.checkSame(link, shaOf("junk"), 4));
+        eq(Purge.Result.DELETED, Purge.checkSame(f, shaOf("junk"), 4));
+        eq(true, f.exists());
         eq(Purge.Result.DELETED, Purge.eraseIfSame(f, shaOf("junk"), 4));
         eq(false, f.exists());
         eq(Purge.Result.GONE, Purge.eraseIfSame(f, shaOf("junk"), 4));

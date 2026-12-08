@@ -101,6 +101,16 @@ final class Purge {
 
     /** Reads the file again and deletes it only if it is still exactly that content. */
     static Result eraseIfSame(File file, String sha, long size) {
+        Result r = checkSame(file, sha, size);
+        if (r != Result.DELETED) return r;
+        return file.delete() ? Result.DELETED : Result.FAILED;
+    }
+
+    /**
+     * Reads the file again; DELETED here means "still exactly that content, may go".
+     * Deletes nothing: the cleanup's Trash (PhoneTrash) uses it before asking Android.
+     */
+    static Result checkSame(File file, String sha, long size) {
         if (!file.exists()) return Result.GONE;
         if (!file.isFile() || file.length() != size) return Result.CHANGED;
         long changedAt = file.lastModified();
@@ -122,7 +132,7 @@ final class Purge {
             return Result.FAILED;
         }
         if (file.length() != size || file.lastModified() != changedAt) return Result.CHANGED;
-        return file.delete() ? Result.DELETED : Result.FAILED;
+        return Result.DELETED;
     }
 
     static final class Outcome {

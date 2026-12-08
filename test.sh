@@ -11,8 +11,15 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 src=app/src/fr/intrane/mediabackup
 javac -nowarn -encoding UTF-8 -d "$out" $src/{Core,Selection,Cleanup,FavoriteLog,SetupLink,LiveCheck,Cloud,Playback,Purge,Once,Transfer,Tls}.java app/test/*.java
 java -cp "$out" fr.intrane.mediabackup.CoreTest
-# cleanup is a preview: the screens and rules must have no way to delete, move or write a file
-# phone files are deleted in one class only (Purge), and only the Trash screen calls it
+# the screens and rules must have no way to delete, move or write a file themselves:
+# phone files are deleted in one class only (Purge), and only the Trash screen calls it;
+# cleanup moves files to Android's Trash in one class only (PhoneTrash), called by HomeActivity
+if grep -nE 'createTrashRequest|createDeleteRequest' $(ls app/src/fr/intrane/mediabackup/*.java | grep -v '/PhoneTrash\.java$'); then
+    echo "FAIL: only PhoneTrash may ask Android to trash files"; exit 1
+fi
+if grep -nE 'PhoneTrash\.(plan|ask)' $(ls app/src/fr/intrane/mediabackup/*.java | grep -vE '/(PhoneTrash|HomeActivity)\.java$'); then
+    echo "FAIL: only HomeActivity may use PhoneTrash"; exit 1
+fi
 if grep -nE 'Purge\.erase|eraseIfSame' $(ls app/src/fr/intrane/mediabackup/*.java | grep -vE '/(Purge|CloudTab)\.java$'); then
     echo "FAIL: only CloudTab may ask Purge to delete"; exit 1
 fi

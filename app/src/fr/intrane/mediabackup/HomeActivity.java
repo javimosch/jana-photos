@@ -33,7 +33,8 @@ public class HomeActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() { render(); handler.postDelayed(this, 1000); }
     };
-    private final Map<String, String> previewed = new HashMap<>(); // month to what the preview said
+    private final Map<String, String> cleaned = new HashMap<>(); // month to what its cleanup did
+    private String trashing, trashed; // month and summary waiting for Android's answer
     private static final String[] ICONS = {"▦", "✦", "⇪", "⚙"};
     private final LinearLayout[] nav = new LinearLayout[TABS.length];
     private TextView title;
@@ -180,7 +181,7 @@ public class HomeActivity extends Activity {
         Inventory.Report r = viewed();
         String now = review != null ? "review:" + review : TABS[tab];
         StringBuilder key = new StringBuilder(now).append('|').append(filter).append(kind).append(bySize).append('|').append(fingerprint(r))
-                .append('|').append(Favorites.revision()).append('|').append(finished() != null).append('|').append(previewed)
+                .append('|').append(Favorites.revision()).append('|').append(finished() != null).append('|').append(cleaned)
                 .append('|').append(Config.enabled(this)).append(Config.canReadFiles(this)).append(onlyOld()).append(r.replicas);
         if (tab == SETTINGS) key.append(Inventory.nextCheckAt).append(Inventory.slow).append(State.connection).append(Config.uploads(this)).append(Config.useMobile(this))
                 .append(Config.selectionRevision(this)).append(Inventory.report.phase).append(Inventory.report.uploaded)
@@ -338,7 +339,7 @@ public class HomeActivity extends Activity {
 
     private void showCleanup() {
         title.setText("Cleanup");
-        above.addView(note("Preview version: nothing will be deleted from this phone.", false));
+        above.addView(note("Removed files go to the phone's Trash: Android keeps them about 30 days, and they can be restored.", false));
         if (needsSetup()) return;
         Inventory.Report r = finished();
         if (r == null) {
@@ -358,10 +359,10 @@ public class HomeActivity extends Activity {
                 + (onlyOld() ? " and it ended more than 30 days ago." : " and it is over."), false));
         for (Cleanup.Month m : offered) {
             LinearLayout c = card(above);
-            if (previewed.containsKey(m.id)) {
+            if (cleaned.containsKey(m.id)) {
                 c.addView(heading(monthName(m.id)));
-                c.addView(text("Preview finished: " + previewed.get(m.id) + ". Nothing was deleted.", 14, DIM));
-                c.addView(pill("Review again", false, v -> { previewed.remove(m.id); render(); }));
+                c.addView(text(cleaned.get(m.id) + ".", 14, DIM));
+                c.addView(pill("Review again", false, v -> { cleaned.remove(m.id); render(); }));
                 continue;
             }
             c.addView(heading("Remove " + monthName(m.id) + " to free " + size(m.removableBytes) + "?"));
@@ -409,7 +410,7 @@ public class HomeActivity extends Activity {
             grid.show(new ArrayList<>(), new HashSet<>(), true);
             return;
         }
-        above.addView(note("Tap the photos you want to KEEP on this phone ♥. The others with ✓ would be removed. "
+        above.addView(note("Tap the photos you want to KEEP on this phone ♥. The others with ✓ go to the phone's Trash. "
                 + "Hold a photo to view it.", false));
         Set<String> favorites = Favorites.all(this);
         List<Cleanup.Photo> photos = new ArrayList<>();
@@ -436,29 +437,60 @@ public class HomeActivity extends Activity {
         below.addView(actions(pill("Back", false, v -> goBack()), go));
     }
 
-    /** The second step before removal. In this version it ends in a report, nothing else. */
+    /** The second step before removal: then each file is read again, and Android asks once more. */
     private void confirm(String id) {
         Inventory.Report r = finished();
         if (r == null) { toast("Wait for the check to finish."); return; }
+        if (!PhoneTrash.supported()) { toast("Removing needs Android 11 or later."); return; }
         Cleanup.Month m = month(r, id);
         String bytes = size(m.removableBytes);
-        StringBuilder s = new StringBuilder("Would be removed from this phone: " + Cleanup.files(m.removable) + ", " + bytes
-                + "\nWould stay: " + Cleanup.files(m.staying()) + " (favorites: " + m.kept + ", not backed up: " + m.locked + ")");
+        StringBuilder s = new StringBuilder("Will go to the phone's Trash: " + Cleanup.files(m.removable) + ", " + bytes
+                + "\nWill stay: " + Cleanup.files(m.staying()) + " (favorites: " + m.kept + ", not backed up: " + m.locked + ")");
         if (m.kept == 0) s.append("\n\n⚠ You have not kept any favorites from this month.");
         if (m.uncertain > 0) s.append("\n\n⚠ ").append(m.uncertain)
                 .append(" of them have an uncertain date and may belong to another month.");
-        s.append("\n\nBefore a real removal, the phone file and both copies must be checked again. Backup copies are not touched.")
-                .append("\n\nPREVIEW VERSION: nothing will be deleted.");
+        s.append("\n\nEach file is read again first and goes only if it is unchanged. Backup copies are not touched.")
+                .append(" Android keeps trashed files about 30 days; they can be restored from the Trash.");
         new AlertDialog.Builder(this).setTitle("Free up " + bytes + "?").setMessage(s)
-                .setPositiveButton("Run preview", (x, w) -> {
-                    previewed.put(id, Cleanup.files(m.removable) + " (" + bytes + ") would be removed, " + m.staying() + " would stay");
-                    review = null;
-                    tab = CLEANUP;
-                    render();
-                    new AlertDialog.Builder(this).setTitle("Preview finished").setMessage("Nothing was deleted. "
-                            + previewed.get(id) + ".").setPositiveButton("OK", null).show();
-                })
+                .setPositiveButton("Move to Trash", (x, w) -> trash(r, id))
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    private void trash(Inventory.Report r, String id) {
+        Set<String> favorites = Favorites.all(this);
+        List<Cleanup.Photo> chosen = new ArrayList<>();
+        for (Cleanup.Photo p : r.photos) if (p.month.equals(id) && p.removable(favorites)) chosen.add(p);
+        toast("Checking " + Cleanup.files(chosen.size()) + " again…");
+        new Thread(() -> {
+            PhoneTrash.Plan plan = PhoneTrash.plan(this, chosen);
+            runOnUiThread(() -> {
+                String left = plan.leftAlone();
+                if (plan.uris.isEmpty()) {
+                    new AlertDialog.Builder(this).setTitle("Nothing to remove").setMessage("No file could be checked" + left + ". Run Check again, then try again.")
+                            .setPositiveButton("OK", null).show();
+                    return;
+                }
+                trashing = id;
+                trashed = Cleanup.files(plan.uris.size()) + " (" + size(plan.bytes) + ") moved to the phone's Trash" + left;
+                try { PhoneTrash.ask(this, plan); }
+                catch (Exception e) { trashing = null; toast("Android refused: " + e.getMessage()); }
+            });
+        }, "cleanup-check").start();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PhoneTrash.REQUEST || trashing == null) return;
+        if (result == Activity.RESULT_OK) {
+            cleaned.put(trashing, trashed);
+            review = null;
+            tab = CLEANUP;
+            if (Config.enabled(this)) BackupService.start(this, BackupService.SCAN);
+            new AlertDialog.Builder(this).setTitle("Done").setMessage(trashed + ".").setPositiveButton("OK", null).show();
+        } else toast("Nothing was moved.");
+        trashing = null;
+        render();
     }
 
     /** Changes favorites. After a removal an Undo stays on screen for a while. */

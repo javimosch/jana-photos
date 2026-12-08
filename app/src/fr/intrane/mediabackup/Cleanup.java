@@ -4,7 +4,7 @@ import java.util.*;
 
 /**
  * The rules of the basic view, with no Android in them (tested by app/test). Nothing
- * here, or in the screens that use it, deletes anything: cleanup is a preview.
+ * here deletes anything: the cleanup screen hands its choice to PhoneTrash.
  */
 final class Cleanup {
     /** The report that rereads the gallery's own disk: it is not a second copy. */

@@ -12,7 +12,7 @@ PASSFILE=${JANA_KEYSTORE_PASSFILE:-$HOME/.config/jana-backups/signing.pass}
 rm -rf build && mkdir -p build/classes build/dex
 $BT/aapt2 compile --dir app/res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I "$JAR" --manifest app/AndroidManifest.xml --java build/gen \
-    --min-sdk-version 27 --target-sdk-version 34 --version-code 28 --version-name 0.24.0 build/res.zip
+    --min-sdk-version 27 --target-sdk-version 34 --version-code 29 --version-name 0.25.0 build/res.zip
 javac -nowarn -encoding UTF-8 -source 11 -target 11 -classpath "$JAR" -d build/classes $(find app/src build/gen -name '*.java')
 $BT/d8 --release --min-api 27 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../base.apk classes.dex)
