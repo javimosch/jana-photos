@@ -16,6 +16,7 @@
         android:networkSecurityConfig="@xml/net"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="false"/>
+        <activity android:name=".PhoneTrashActivity" android:exported="false"/>
         <!-- opened by the gallery's setup code. Any page or app can send such a link:
              the activity asks first and never replaces an existing connection -->
         <activity android:name=".SetupActivity" android:exported="true" android:launchMode="singleTask"

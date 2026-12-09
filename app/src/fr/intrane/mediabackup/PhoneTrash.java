@@ -3,6 +3,8 @@ package fr.intrane.mediabackup;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
+import android.content.Context;
+import android.os.Bundle;
 import android.content.IntentSender;
 import android.database.Cursor;
 import android.net.Uri;
@@ -101,6 +103,71 @@ final class PhoneTrash {
     /** Shows Android's own "Move to trash?" question; the answer comes to onActivityResult. */
     static void ask(Activity a, Plan plan) throws IntentSender.SendIntentException {
         PendingIntent pi = MediaStore.createTrashRequest(a.getContentResolver(), plan.uris, true);
+        a.startIntentSenderForResult(pi.getIntentSender(), REQUEST, null, 0, 0, 0);
+    }
+
+    // ---- The phone's Trash view: what Android holds, restore, delete for good
+
+    static final class Item {
+        final Uri uri;
+        final String name;
+        final long size, expires; // expires: unix seconds, 0 if unknown
+        final boolean video, mine; // mine: this app moved it there, after checking the backups
+        Item(Uri uri, String name, long size, long expires, boolean video, boolean mine) {
+            this.uri = uri; this.name = name; this.size = size; this.expires = expires; this.video = video; this.mine = mine;
+        }
+    }
+
+    /** What Android's Trash holds (images and videos). Off the main thread. */
+    static List<Item> list(Context c) {
+        List<Item> out = new ArrayList<>();
+        Set<String> mine = Config.prefs(c).getStringSet("trashedHere", new HashSet<>());
+        Bundle q = new Bundle();
+        q.putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY);
+        q.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.Files.FileColumns.MEDIA_TYPE + " IN (?,?)");
+        q.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, new String[]{
+                Integer.toString(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE), Integer.toString(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO)});
+        q.putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, MediaStore.MediaColumns.DATE_EXPIRES + " ASC");
+        try (Cursor cur = c.getContentResolver().query(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE,
+                        MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.DATE_EXPIRES},
+                q, null)) {
+            while (cur != null && cur.moveToNext()) {
+                int type = cur.getInt(3);
+                Uri u = mediaUri(type, cur.getString(4), cur.getLong(0));
+                if (u == null) continue;
+                String name = cur.getString(1);
+                if (name != null && name.startsWith(".trashed-")) name = name.replaceFirst("^\\.trashed-\\d+-", "");
+                out.add(new Item(u, name == null ? "?" : name, cur.getLong(2), cur.getLong(5),
+                        type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO, mine.contains(Long.toString(android.content.ContentUris.parseId(u)))));
+            }
+        }
+        return out;
+    }
+
+    /** Remembers what this app moved to the Trash, so "delete all of mine" knows it was backed up. */
+    static void remember(Context c, List<Uri> uris) {
+        Set<String> all = new HashSet<>(Config.prefs(c).getStringSet("trashedHere", new HashSet<>()));
+        for (Uri u : uris) all.add(Long.toString(android.content.ContentUris.parseId(u)));
+        Config.prefs(c).edit().putStringSet("trashedHere", all).apply();
+    }
+
+    /** Takes out of the memory what is no longer in the Trash. */
+    static void forget(Context c, Collection<Item> stillThere) {
+        Set<String> keep = new HashSet<>();
+        for (Item i : stillThere) if (i.mine) keep.add(Long.toString(android.content.ContentUris.parseId(i.uri)));
+        Config.prefs(c).edit().putStringSet("trashedHere", keep).apply();
+    }
+
+    /** Android asks the person itself before it brings the files back. */
+    static void restore(Activity a, List<Uri> uris) throws IntentSender.SendIntentException {
+        PendingIntent pi = MediaStore.createTrashRequest(a.getContentResolver(), uris, false);
+        a.startIntentSenderForResult(pi.getIntentSender(), REQUEST, null, 0, 0, 0);
+    }
+
+    /** Deletes for good, from this phone only, after Android asks the person itself. */
+    static void deleteForGood(Activity a, List<Uri> uris) throws IntentSender.SendIntentException {
+        PendingIntent pi = MediaStore.createDeleteRequest(a.getContentResolver(), uris);
         a.startIntentSenderForResult(pi.getIntentSender(), REQUEST, null, 0, 0, 0);
     }
 }

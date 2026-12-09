@@ -34,6 +34,7 @@ public class HomeActivity extends Activity {
         @Override public void run() { render(); handler.postDelayed(this, 1000); }
     };
     private final Map<String, String> cleaned = new HashMap<>(); // month to what its cleanup did
+    private List<android.net.Uri> trashedUris = new ArrayList<>();
     private String trashing, trashed; // month and summary waiting for Android's answer
     private static final String[] ICONS = {"▦", "✦", "⇪", "⚙"};
     private final LinearLayout[] nav = new LinearLayout[TABS.length];
@@ -274,6 +275,7 @@ public class HomeActivity extends Activity {
         for (Cleanup.Kind k : Cleanup.Kind.values())
             chip(more, kinds[k.ordinal()], kind == k, v -> { kind = k; restart(); });
         chip(more, bySize ? "↓ Largest" : "↓ Newest", bySize, v -> { bySize = !bySize; restart(); });
+        chip(more, "🗑 Phone Trash", false, v -> startActivity(new Intent(this, PhoneTrashActivity.class)));
         HorizontalScrollView sideways = new HorizontalScrollView(this);
         sideways.setHorizontalScrollBarEnabled(false);
         sideways.addView(more);
@@ -471,6 +473,7 @@ public class HomeActivity extends Activity {
                     return;
                 }
                 trashing = id;
+                trashedUris = plan.uris;
                 trashed = Cleanup.files(plan.uris.size()) + " (" + size(plan.bytes) + ") moved to the phone's Trash" + left;
                 try { PhoneTrash.ask(this, plan); }
                 catch (Exception e) { trashing = null; toast("Android refused: " + e.getMessage()); }
@@ -483,6 +486,7 @@ public class HomeActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request != PhoneTrash.REQUEST || trashing == null) return;
         if (result == Activity.RESULT_OK) {
+            PhoneTrash.remember(this, trashedUris);
             cleaned.put(trashing, trashed);
             review = null;
             tab = CLEANUP;
