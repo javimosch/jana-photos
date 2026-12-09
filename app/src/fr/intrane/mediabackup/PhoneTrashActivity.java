@@ -98,6 +98,8 @@ public final class PhoneTrashActivity extends Activity {
         ImageView pic = new ImageView(this);
         pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
         pic.setBackgroundColor(HomeActivity.CARD);
+        pic.setContentDescription("Preview " + i.name);
+        pic.setOnClickListener(v -> preview(i));
         r.addView(pic, new LinearLayout.LayoutParams(dp(56), dp(56)));
         new Thread(() -> {
             try {
@@ -114,6 +116,43 @@ public final class PhoneTrashActivity extends Activity {
                 + (i.mine ? "" : "  ·  not moved by this app"), 12, HomeActivity.DIM));
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         return r;
+    }
+
+    /** Full screen look at one trashed photo (a video plays if Android lets us, else shows a frame), with restore and delete. */
+    private void preview(PhoneTrash.Item i) {
+        android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundColor(HomeActivity.BG);
+        c.setFitsSystemWindows(true);
+        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        c.addView(text(i.name + "  ·  " + Formatter(i.size), 14, HomeActivity.INK));
+        FrameLayout frame = new FrameLayout(this);
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        frame.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        c.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
+        new Thread(() -> {
+            try {
+                Bitmap bm = getContentResolver().loadThumbnail(i.uri, new Size(1600, 1600), null);
+                ui.post(() -> image.setImageBitmap(bm));
+            } catch (Exception | Error e) { ui.post(() -> Toast.makeText(this, "No preview for this file.", Toast.LENGTH_SHORT).show()); }
+        }, "phone-trash-preview").start();
+        if (i.video) {
+            VideoView video = new VideoView(this);
+            video.setVideoURI(i.uri);
+            video.setOnPreparedListener(x -> { frame.removeView(image); video.start(); });
+            video.setOnErrorListener((x, a, b) -> { frame.removeView(video); return true; });
+            frame.addView(video, 0, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+            video.setOnClickListener(v -> { if (video.isPlaying()) video.pause(); else video.start(); });
+        }
+        LinearLayout act = new LinearLayout(this);
+        act.addView(button("Close", v -> d.dismiss()));
+        act.addView(button("Restore", v -> { d.dismiss(); picked.clear(); picked.add(i.uri); ask(false); }));
+        act.addView(button("Delete", v -> { d.dismiss(); picked.clear(); picked.add(i.uri); ask(true); }));
+        c.addView(act);
+        d.setContentView(c);
+        d.show();
     }
 
     private void refreshButtons() {

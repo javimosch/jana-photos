@@ -462,6 +462,11 @@ public class HomeActivity extends Activity {
         Set<String> favorites = Favorites.all(this);
         List<Cleanup.Photo> chosen = new ArrayList<>();
         for (Cleanup.Photo p : r.photos) if (p.month.equals(id) && p.removable(favorites)) chosen.add(p);
+        moveToTrash(id, chosen);
+    }
+
+    /** id: the cleanup month, or "" for photos chosen one by one in the viewer. */
+    private void moveToTrash(String id, List<Cleanup.Photo> chosen) {
         toast("Checking " + Cleanup.files(chosen.size()) + " again…");
         new Thread(() -> {
             PhoneTrash.Plan plan = PhoneTrash.plan(this, chosen);
@@ -487,9 +492,9 @@ public class HomeActivity extends Activity {
         if (request != PhoneTrash.REQUEST || trashing == null) return;
         if (result == Activity.RESULT_OK) {
             PhoneTrash.remember(this, trashedUris);
-            cleaned.put(trashing, trashed);
+            if (!trashing.isEmpty()) cleaned.put(trashing, trashed);
             review = null;
-            tab = CLEANUP;
+            if (!trashing.isEmpty()) tab = CLEANUP;
             if (Config.enabled(this)) BackupService.start(this, BackupService.SCAN);
             new AlertDialog.Builder(this).setTitle("Done").setMessage(trashed + ".").setPositiveButton("OK", null).show();
         } else toast("Nothing was moved.");
@@ -592,11 +597,21 @@ public class HomeActivity extends Activity {
         if (p.sha == null) c.addView(actions(close));
         else {
             boolean kept = p.favorite(Favorites.all(this));
-            c.addView(actions(close, pill(kept ? "Remove favorite" : "♡ Keep on phone", !kept, v -> {
+            Button keep = pill(kept ? "Remove favorite" : "♡ Keep on phone", !kept, v -> {
                 favorite(Collections.singletonList(p.sha), !kept, FavoriteLog.Where.VIEWER);
                 d.dismiss();
                 render();
-            })));
+            });
+            if (!p.removable(Favorites.all(this)) || !PhoneTrash.supported()) c.addView(actions(close, keep));
+            else {
+                c.addView(actions(close, keep));
+                c.addView(actions(pill("Move to Trash", false, v -> new AlertDialog.Builder(this)
+                    .setTitle("Move to the phone's Trash?")
+                    .setMessage(p.name() + " (" + size(p.size) + ") has two backup copies. It is read again first, then Android asks once more. "
+                            + "Android keeps it about 30 days; restore it from Gallery, Phone Trash. Backups are not touched.")
+                    .setPositiveButton("Move to Trash", (x, w) -> { d.dismiss(); moveToTrash("", Collections.singletonList(p)); })
+                    .setNegativeButton("Cancel", null).show())));
+            }
         }
         d.setContentView(c);
         d.show();
